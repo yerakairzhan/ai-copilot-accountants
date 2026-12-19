@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Copilot — Бухгалтер (демо)</title>
+  <link rel="stylesheet" href="static/css/main.css">
+  <style>
+    .demo-banner{background:#fef3c7;color:#92400e;text-align:center;font-size:13px;padding:6px 12px}
+    .demo-banner a{color:#92400e;font-weight:600;cursor:pointer;text-decoration:underline;margin-left:10px}
+    .scn{border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;margin-bottom:10px}
+    .scn h4{margin:0 0 4px}.scn ol{margin:6px 0 10px 18px;padding:0;font-size:13px;color:#374151}
+  </style>
+</head>
+<body>
+  <div class="demo-banner">🎭 Демо-версия: все данные и «AI» — моки в браузере, ничего не отправляется на сервер.
+    <a onclick="showScenarios()">🎬 Сценарии</a><a onclick="resetDemo()">↺ Сбросить демо</a></div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#/" class="brand">🧾 AI Copilot</a>
+      <span class="tagline">Налоговый помощник для ИП (Казахстан)</span>
+      <div class="topbar-actions" id="auth-slot"></div>
+    </div>
+  </header>
+  <main class="container" id="app"></main>
+  <div id="toast" class="toast hidden"></div>
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal" id="modal-box">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+  <div id="templates" style="display:none"></div>
+  <script src="static/js/main.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
