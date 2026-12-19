@@ -374,8 +374,9 @@ function submitPeriod(e) {
 
 function pagePeriod(id) {
   const p = periodOf(id), c = clientOf(p), txs = periodTx(id), pending = txs.filter(t => !t.approved_by);
-  const risks = S.risks.filter(r => r.period_id === id), open = risks.filter(r => r.status === 'open');
-  const sm = summaryOf(id), docs = txs.filter(t => t.doc);
+  const SEV_ORDER = { high: 0, medium: 1, low: 2 };
+  const risks = S.risks.filter(r => r.period_id === id).sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]),
+    open = risks.filter(r => r.status === 'open');  const sm = summaryOf(id), docs = txs.filter(t => t.doc);
   const step = (n, label, cls) => `<div class="step ${cls}"><span class="step-num">${n}</span><span>${label}</span></div>`;
   const s1 = txs.length ? 'done' : 'active';
   const s2 = pending.length === 0 && txs.length ? 'done' : txs.length ? 'active' : '';
