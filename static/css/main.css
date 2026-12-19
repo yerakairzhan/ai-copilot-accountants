@@ -322,6 +322,7 @@ a:hover { text-decoration: underline; }
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow-y: auto;
 }
 .modal-overlay.hidden { display: none; }
 .modal {
@@ -332,6 +333,8 @@ a:hover { text-decoration: underline; }
   width: 100%;
   position: relative;
   box-shadow: 0 20px 40px rgba(0,0,0,.2);
+  max-height: 90vh;
+  overflow-y: auto;
 }
 .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
 .modal-close {
