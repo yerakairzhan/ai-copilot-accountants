@@ -55,7 +55,12 @@ AUTH_SECRET = "change_this_secret_for_production"
 def _save_upload(file: UploadFile, subdir: str = "") -> str:
     dest_dir = Path(UPLOAD_DIR) / subdir
     dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / file.filename
+    safe_name = Path(file.filename or "").name  
+    if not safe_name:
+        raise HTTPException(400, "Invalid file name")
+    dest = dest_dir / safe_name
+    if dest.resolve().parent != dest_dir.resolve():
+        raise HTTPException(400, "Invalid file name")
     with open(dest, "wb") as f:
         shutil.copyfileobj(file.file, f)
     return str(dest)
@@ -250,16 +255,18 @@ async def upload_statement(period_id: int, file: UploadFile = File(...)):
     if not period:
         raise HTTPException(404, "Period not found")
 
+    # Check the extension BEFORE saving anything to disk (ISS-08)
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in (".xlsx", ".pdf"):
+        return JSONResponse({"ok": False, "error": "Поддерживаются только .xlsx и .pdf файлы"})
+
     file_path = _save_upload(file, f"period_{period_id}")
-    ext = Path(file.filename).suffix.lower()
 
     try:
         if ext == ".xlsx":
             parsed = parse_kaspi_excel(file_path)
-        elif ext == ".pdf":
-            parsed = parse_kaspi_pdf(file_path)
         else:
-            return JSONResponse({"ok": False, "error": "Поддерживаются только .xlsx и .pdf файлы"})
+            parsed = parse_kaspi_pdf(file_path)
     except Exception as e:
         return JSONResponse({"ok": False, "error": f"Ошибка парсинга: {str(e)}"})
 
@@ -308,7 +315,6 @@ async def upload_statement(period_id: int, file: UploadFile = File(...)):
         "ok": True, "imported": inserted,
         "summary": parsed["summary"], "errors": errors, "warnings": warnings,
     })
-
 
 # ─── Upload Supporting Document ───────────────────────────────────────────────
 
@@ -393,6 +399,12 @@ async def approve_transaction(
         conn.close()
         raise HTTPException(404, "Transaction not found")
 
+    # Direction / category conflict: an outgoing payment cannot be income (ISS-05)
+    if tx["direction"] == "out" and category == "income":
+        conn.close()
+        raise HTTPException(
+            400, "Исходящий платёж нельзя отнести к доходу (direction/category mismatch)")
+
     # "accepted" = accountant kept the AI suggestion as is, "edited" = changed it
     accepted = tx["llm_suggestion"] == category and (
         tx["llm_subcategory"] or "") == subcategory
@@ -417,7 +429,6 @@ async def approve_transaction(
         "llm_confidence": tx["llm_confidence"],
     })
     return JSONResponse({"ok": True, "review_status": review_status, "period_status": period_status})
-
 
 # ─── Accept / Edit screen ─────────────────────────────────────────────────────
 
@@ -603,10 +614,16 @@ async def audit_log(request: Request, period_id: int):
         return RedirectResponse("/login", status_code=303)
 
     period = db.get_period_with_client(period_id)
+    if not period:
+        raise HTTPException(404, "Period not found")
     conn = get_conn()
-    logs = conn.execute(
-        "SELECT * FROM audit_log ORDER BY timestamp DESC LIMIT 200"
-    ).fetchall()
+    logs = conn.execute("""
+        SELECT * FROM audit_log
+        WHERE (entity_type = 'period' AND entity_id = ?)
+           OR (entity_type = 'transaction' AND entity_id IN
+                (SELECT id FROM transactions WHERE period_id = ?))
+        ORDER BY timestamp DESC LIMIT 200
+    """, (period_id, period_id)).fetchall()
     conn.close()
     return render_template(
         request,
